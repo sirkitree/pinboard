@@ -121,6 +121,14 @@ export const register: Register = on => {
     return next(e)
   })
 
+  // A surface that joins later, such as the desktop app over Remote Control, gets a board that has something on it
+  on('session.attach', async ($, e, next) => {
+    const joined = await next(e)
+    const isDrawn = (await $.ui.panes()).some(p => p.id === PANE && p.isPlaced)
+    if (!isDrawn && !(await isEmpty($))) await $.ui.open({ id: PANE, title: TITLE })
+    return joined
+  })
+
   on('command.run', { command: 'pinboard' }, async $ => {
     await $.ui.open({ id: PANE, title: TITLE })
     return {}
@@ -209,6 +217,21 @@ export const register: Register = on => {
         </Box>
       </Box>
     )
+
+    // The desktop app's minimized pane: what needs the user, the todo in progress and the count
+    if (e.props.placement === 'widget') {
+      const active = allTodos.find(t => t.isActive)
+      return (
+        <Box flexDirection="column" width={inner + 2} paddingX={1}>
+          {allDecisions.slice(0, 2).map(d => (
+            <Text color="warning" wrap="truncate-end">{'? ' + d.text}</Text>
+          ))}
+          {allDecisions.length > 2 && <Text dimColor>{`+${allDecisions.length - 2} more decisions`}</Text>}
+          {active && <Text wrap="truncate-end">{'▸ ' + active.text}</Text>}
+          <Text dimColor>{allTodos.length ? `${doneCount}/${allTodos.length} todos done` : allDecisions.length ? '' : 'Pinboard is empty.'}</Text>
+        </Box>
+      )
+    }
 
     return (
       <Box flexDirection="column" width={inner + 2} padding={1}>

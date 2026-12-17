@@ -138,4 +138,42 @@ describe('session', () => {
     await ui.press({ key: 'clear-links' })
     expect(await ui.find({ type: 'Link' })).toBeUndefined()
   })
+
+  test('a surface that attaches later gets a board that has something on it', async ($, on) => {
+    const opened: string[] = []
+    let panes: { id: string; title: string; isShown: boolean; isFocused: boolean; isPlaced: boolean }[] = []
+    on('ui.open', (_$, e) => {
+      opened.push(e.id)
+      return { value: { isPlaced: true } }
+    })
+    on('ui.panes', () => ({ value: panes }))
+    on('session.attach', (_$, e) => ({ clientId: e.clientId }))
+    const desktop = { surface: 'desktop', clientId: 'desktop:default' } as const
+    // An empty board opens nothing
+    await $.session.attach(desktop)
+    expect(opened).toEqual([])
+    await $.tool.call({ tool: TOOL, add_todos: ['Write it'] })
+    expect(opened).toEqual(['pinboard'])
+    // Closed by hand, or never seated in a narrow terminal: the desktop app joining brings it back
+    await $.session.attach(desktop)
+    expect(opened).toEqual(['pinboard', 'pinboard'])
+    // Already drawn: left alone
+    panes = [{ id: 'pinboard', title: 'Pinboard', isShown: true, isFocused: false, isPlaced: true }]
+    await $.session.attach(desktop)
+    expect(opened).toEqual(['pinboard', 'pinboard'])
+  })
+
+  test('minimized to a widget on the desktop app, the pane is a glance', async ($, on) => {
+    on('ui.open', () => ({ value: { isPlaced: true } }))
+    await $.tool.call({ tool: TOOL, add_todos: ['Write it', 'Test it', 'Ship it'], start_todo: 't2', done_todos: ['t1'], open_decisions: ['Which owner?'] })
+    const ui = await $.ui.mount({ ...PANE, surface: 'desktop', props: { ...PANE.props, placement: 'widget', anchoredEdges: ['bottom', 'right'] } })
+    const all = await texts(ui)
+    expect(all).toContain('? Which owner?')
+    expect(all).toContain('▸ Test it')
+    expect(all).toContain('1/3 todos done')
+    expect(all).not.toContain('Ship it')
+    expect(all).not.toContain('Links')
+    expect(await ui.find({ type: 'Button' })).toBeUndefined()
+    await ui.unmount()
+  })
 })
