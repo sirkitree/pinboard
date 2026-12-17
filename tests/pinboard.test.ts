@@ -176,4 +176,27 @@ describe('session', () => {
     expect(await ui.find({ type: 'Button' })).toBeUndefined()
     await ui.unmount()
   })
+
+  test('asked for where no pane is drawn, /pinboard answers with the board as text', async ($, on) => {
+    let placed: { isPlaced: true } | { isPlaced: false; reason: string } = { isPlaced: true }
+    let surfaces: ('terminal' | 'desktop')[] = ['terminal']
+    on('ui.open', () => ({ value: placed }))
+    on('session.surfaces', () => ({ value: surfaces }))
+    await $.tool.call({ tool: TOOL, add_todos: ['Write it'], open_decisions: ['Which owner?'] })
+    const run = (kind: 'composer' | 'bridge') =>
+      $.command.run({ command: 'pinboard', args: '', origin: { kind } as never, presentation: { isFullscreen: true, columns: 160 } as never })
+    // At the terminal the pane is the answer
+    expect((await run('composer')).text).toBeUndefined()
+    // Over Remote Control with only the terminal drawing, the asker gets text
+    const remote = await run('bridge')
+    expect(remote.text).toContain('t1 [ ] Write it')
+    expect(remote.text).toContain('d1 [?] Which owner?')
+    expect(remote.isTextDisplayOnly).toBe(true)
+    // A remote surface that draws gets the pane
+    surfaces = ['terminal', 'desktop']
+    expect((await run('bridge')).text).toBeUndefined()
+    // Nowhere to draw: text, with the reason
+    placed = { isPlaced: false, reason: 'no-surface' }
+    expect((await run('composer')).text).toContain('no-surface')
+  })
 })

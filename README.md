@@ -38,6 +38,7 @@ Questions are the easiest thing to leave in a reply, where they scroll away. Whe
 - The pane opens by itself the first time something lands on an empty board.
 - Opened that way, Claude Code only seats it in a terminal at least 144 columns wide (110 once you've opened it yourself). Below that, run `/pinboard`.
 - `/pinboard` opens it at any width, even while Claude is working. Ctrl+X then X closes it.
+- Asked for where no pane is drawn (for example from a Remote Control client while only the terminal draws panes), `/pinboard` answers with the board as text and says why.
 - When another surface joins the session, such as the desktop app following a terminal session over Remote Control, a board with something on it opens there if it isn't already drawn.
 - Minimized to a widget in the desktop app, it shows a glance: open decisions, the todo in progress and the done count.
 

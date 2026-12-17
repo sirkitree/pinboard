@@ -129,9 +129,17 @@ export const register: Register = on => {
     return joined
   })
 
-  on('command.run', { command: 'pinboard' }, async $ => {
-    await $.ui.open({ id: PANE, title: TITLE })
-    return {}
+  on('command.run', { command: 'pinboard' }, async ($, e) => {
+    const opened = await $.ui.open({ id: PANE, title: TITLE })
+    const surfaces = await $.session.surfaces()
+    // Asked over Remote Control while only the terminal draws, the pane opens where the asker can't see it
+    const isOutOfSight = e.origin.kind === 'bridge' && !surfaces.some(s => s !== 'terminal')
+    if (opened.isPlaced && !isOutOfSight) return {}
+    const why = opened.isPlaced ? 'The pane is open in the terminal; this client draws no panes.' : `The pane is not drawn: ${opened.reason}`
+    $.ui.log(`pinboard: ${why} (surfaces: ${surfaces.join(', ') || 'none'})`, { to: 'debug' })
+    const board = describeBoard({ todos: await read($, todos), decisions: await read($, decisions) })
+    const made = (await read($, links)).map(p => `${p.label}: ${p.href}`)
+    return { text: [board, ...made, '', why].join('\n'), isTextDisplayOnly: true }
   })
 
   // The board rides at the end of the system prompt, so it never has to be repeated in replies
